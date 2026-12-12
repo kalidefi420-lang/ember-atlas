@@ -85,8 +85,22 @@ function button(x, y, w, h, label, action, data, fill = PAL.ember, size = 19) {
 }
 function background() {
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#2b1a4a"); g.addColorStop(0.62, "#1d1233"); g.addColorStop(1, "#140b24");
+  g.addColorStop(0, "hsl(255,48%,20%)"); g.addColorStop(0.62, "hsl(255,50%,14%)"); g.addColorStop(1, "hsl(255,55%,9%)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // Moonlit arched windows behind the shelves (evolved v2 backdrop).
+  for (let i = 0; i < 3; i++) {
+    const ax = 300 + i * 340;
+    ctx.fillStyle = "rgba(242,181,68,.10)";
+    ctx.beginPath(); ctx.moveTo(ax - 95, 292); ctx.lineTo(ax - 95, 150);
+    ctx.quadraticCurveTo(ax, 40, ax + 95, 150); ctx.lineTo(ax + 95, 292); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(242,181,68,.34)"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "rgba(255,246,224,.85)"; ctx.beginPath(); ctx.arc(ax + 34, 128, 17, 0, 7); ctx.fill();
+    ctx.fillStyle = "hsl(255,48%,20%)"; ctx.beginPath(); ctx.arc(ax + 44, 122, 15, 0, 7); ctx.fill();
+    for (let k = 0; k < 7; k++) {
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.fillRect(ax - 70 + (k * 53) % 140, 92 + (k * 37) % 130, 2.4, 2.4);
+    }
+  }
   // Archive shelves: rows of book spines behind the action.
   const spineCols = ["#5b3a6e", "#7a4a3a", "#3a5a6e", "#6e5a2e", "#4a3a7a", "#7a3a4e", "#2e6e5a"];
   for (let row = 0; row < 3; row++) {
@@ -95,7 +109,7 @@ function background() {
     while (x < W + 10) {
       const bw = 16 + ((i * 29) % 18), bh = 52 + ((i * 17) % 16);
       ctx.fillStyle = spineCols[i % spineCols.length];
-      ctx.globalAlpha = 0.5;
+      ctx.globalAlpha = 0.36;
       ctx.fillRect(x, y + 64 - bh, bw - 3, bh);
       ctx.globalAlpha = 0.75; ctx.fillStyle = PAL.parchment2;
       ctx.fillRect(x + 3, y + 70 - bh, bw - 9, 3);
@@ -106,18 +120,22 @@ function background() {
   }
   ctx.fillStyle = "rgba(10,5,20,.55)"; ctx.fillRect(0, 292, W, H - 292);
   // Drifting embers.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 42; i++) {
     const ex = (i * 197 + S.time * (12 + i % 5 * 4)) % W;
     const ey = 70 + ((i * 89 + Math.sin(S.time * 0.8 + i) * 18 + 240) % 230);
     ctx.globalAlpha = 0.35 + 0.3 * Math.sin(S.time * 2 + i * 1.7);
     ctx.fillStyle = PAL.ember2; ctx.beginPath(); ctx.arc(ex, ey, 2, 0, 7); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  const vg = ctx.createRadialGradient(640, 220, 260, 640, 240, 760);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(5,2,14,.14)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 }
 function topBar() {
   ctx.fillStyle = "rgba(16,9,30,.92)"; ctx.fillRect(0, 0, W, 46);
   ctx.fillStyle = PAL.gold; ctx.fillRect(0, 46, W, 2);
-  text("EMBER ATLAS", 18, 24, 21, PAL.gold, "left");
+  ctx.shadowColor = PAL.gold; ctx.shadowBlur = 14;
+  text("EMBER ATLAS", 18, 24, 21, PAL.gold, "left"); ctx.shadowBlur = 0;
   if (!S.run) return;
   const r = S.run;
   text(`♥ ${r.hp}/${r.maxHp}`, 250, 24, 19, r.hp <= 18 ? PAL.rose : PAL.text, "left", 700, "Verdana, sans-serif");
@@ -146,9 +164,9 @@ function drawWren(x, y, scale = 1) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   const bob = Math.sin(S.time * 2.2) * 3;
   ctx.translate(0, bob);
-  const glow = ctx.createRadialGradient(52, -6, 4, 52, -6, 95);
+  const glow = ctx.createRadialGradient(52, -6, 4, 52, -6, 109);
   glow.addColorStop(0, "rgba(255,190,90,.75)"); glow.addColorStop(1, "rgba(255,140,50,0)");
-  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(52, -6, 95, 0, 7); ctx.fill();
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(52, -6, 109, 0, 7); ctx.fill();
   ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(0, 92 - bob, 52, 11, 0, 0, 7); ctx.fill();
   // Cloak, scarf, head, hat.
   ctx.fillStyle = "#2e7f76";
@@ -178,8 +196,13 @@ function drawEnemy(e, x, y, r) {
   ctx.save(); ctx.translate(x + lungeX, y + bob);
   ctx.fillStyle = "rgba(0,0,0,.42)"; ctx.beginPath(); ctx.ellipse(0, r + 26 - bob, r * 0.95, 11, 0, 0, 7); ctx.fill();
   const body = e.flash > 0.4 ? "#ffffff" : e.hue;
-  ctx.fillStyle = body; ctx.strokeStyle = "rgba(20,10,35,.8)"; ctx.lineWidth = 3;
-  const eye = (ex, ey, s = 5) => { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, s + 3, 0, 7); ctx.fill(); ctx.fillStyle = "#1c1030"; ctx.beginPath(); ctx.arc(ex - 2, ey, s, 0, 7); ctx.fill(); };
+  ctx.fillStyle = body; ctx.strokeStyle = "rgba(20,10,35,.85)"; ctx.lineWidth = 3.4;
+  const eye = (ex, ey, s = 5) => {
+    s *= 1.22;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, s + 3, 0, 7); ctx.fill();
+    ctx.fillStyle = "#1c1030"; ctx.beginPath(); ctx.arc(ex - 2, ey, s, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex - 3.5, ey - 2.5, Math.max(1.4, s * 0.32), 0, 7); ctx.fill();
+  };
   if (e.shape === "wisp") {
     ctx.beginPath(); ctx.moveTo(0, -r * 1.25);
     ctx.quadraticCurveTo(r * 0.95, -r * 0.2, r * 0.62, r * 0.72);
@@ -244,6 +267,20 @@ function drawEnemy(e, x, y, r) {
     ctx.fillStyle = "#fff";
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-24 + i * 16, r * 0.18); ctx.lineTo(-16 + i * 16, r * 0.42); ctx.lineTo(-8 + i * 16, r * 0.18); ctx.fill(); }
   }
+  // Painted shading, rim light, cheeks and sparkles (evolved v2 detail).
+  const shade = ctx.createLinearGradient(0, -r * 1.3, 0, r * 1.1);
+  shade.addColorStop(0, "rgba(255,255,255,.34)"); shade.addColorStop(0.45, "rgba(255,255,255,0)");
+  shade.addColorStop(1, "rgba(10,4,26,.38)");
+  ctx.fillStyle = shade; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.92, r * 1.02, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "rgba(255,240,200,.5)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 0.92, r * 1.02, 0, Math.PI * 1.08, Math.PI * 1.62); ctx.stroke();
+  ctx.fillStyle = "rgba(255,120,140,.5)";
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * r * 0.42, r * 0.16, r * 0.16, r * 0.09, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "rgba(255,255,255,.55)";
+  for (let i = 0; i < 5; i++) {
+    const sx = Math.sin(i * 2.4 + r) * r * 0.55, sy = -r * 0.5 + (i % 3) * r * 0.34;
+    ctx.beginPath(); ctx.arc(sx, sy, 2.6, 0, 7); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -257,7 +294,14 @@ export function drawCard(x, y, w, h, inst, opts = {}) {
   rr(x, y, w, h, 13); ctx.fillStyle = PAL.parchment; ctx.fill();
   ctx.shadowBlur = 0;
   rr(x, y, w, h, 13); ctx.strokeStyle = opts.glow ? PAL.gold : "#8a6420"; ctx.lineWidth = opts.glow ? 4 : 2.5; ctx.stroke();
+  // Icon medallion: soft type-coloured glow disc behind the card art.
+  const medallion = ctx.createRadialGradient(x + w / 2, y + 72, 6, x + w / 2, y + 72, 52);
+  medallion.addColorStop(0, col + "55"); medallion.addColorStop(1, col + "00");
+  ctx.fillStyle = medallion; ctx.beginPath(); ctx.arc(x + w / 2, y + 72, 52, 0, 7); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x + w / 2, y + 68, 21, 0, 7); ctx.stroke();
   rr(x + 6, y + 6, w - 12, 34, 9); ctx.fillStyle = col; ctx.fill();
+  rr(x + 6, y + 6, w - 12, 15, 7); ctx.fillStyle = "rgba(255,255,255,.38)"; ctx.fill();
   text(card.name + (card.up ? "+" : ""), x + w / 2 + 8, y + 24, w > 170 ? 18 : 15.5, "#241737");
   // Cost orb.
   ctx.beginPath(); ctx.arc(x + 4, y + 4, 19, 0, 7); ctx.fillStyle = PAL.gold; ctx.fill();
@@ -278,7 +322,7 @@ export function drawCard(x, y, w, h, inst, opts = {}) {
 // ---------- screens ----------
 function drawCombat() {
   const c = S.combat, r = S.run;
-  drawWren(215, 192);
+  drawWren(215, 192, 1.04);
   rr(172, 66, 86, 28, 14); ctx.fillStyle = "rgba(16,9,30,.85)"; ctx.fill();
   text("Wren", 215, 81, 17, PAL.text);
   hpBar(140, 262, 150, r.hp, r.maxHp, "#43d8c3");
@@ -287,7 +331,7 @@ function drawCombat() {
   const n = c.enemies.length;
   const xs = n === 1 ? [905] : n === 2 ? [745, 1025] : [650, 885, 1120];
   c.enemies.forEach((e, i) => {
-    const x = xs[i], y = e.shape === "boss" ? 192 : 186, rad = e.shape === "boss" ? 66 : 50;
+    const x = xs[i], y = e.shape === "boss" ? 192 : 186, rad = (e.shape === "boss" ? 66 : 50) * 1.08;
     enemyPos.set(e, { x, y });
     if (e.hp <= 0) { text("✝ down", x, y, 20, PAL.dim); return; }
     if (i === c.target && n > 1) {
@@ -298,9 +342,9 @@ function drawCombat() {
     // Intent pill — the planning heart of the game, big and readable.
     const it = e.intent;
     const label = `${INTENT_LABEL[it.t]} ${it.n}`;
-    rr(x - 62, 56, 124, 34, 17); ctx.fillStyle = INTENT_COLOR[it.t]; ctx.fill();
+    rr(x - 68, 56, 136, 37, 17); ctx.fillStyle = INTENT_COLOR[it.t]; ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 2; ctx.stroke();
-    text((it.t === "atk" ? "⚔ " : it.t === "block" ? "⛨ " : it.t === "str" ? "▲ " : "▼ ") + label, x, 74, 20, "#241737", "center", 800, "Verdana, sans-serif");
+    text((it.t === "atk" ? "⚔ " : it.t === "block" ? "⛨ " : it.t === "str" ? "▲ " : "▼ ") + label, x, 76, 22, "#241737", "center", 800, "Verdana, sans-serif");
     const nameW = e.shape === "boss" ? 250 : 170;
     rr(x - nameW / 2, 94, nameW, 27, 13); ctx.fillStyle = "rgba(16,9,30,.85)"; ctx.fill();
     text(e.name + (i === c.target && n > 1 ? "  ◎" : ""), x, 108, e.shape === "boss" ? 20 : 17, PAL.text);
@@ -316,7 +360,20 @@ function drawCombat() {
     hpBar(x - 75, 262, 150, e.hp, e.maxHp);
     zone(x - rad - 16, 56, (rad + 16) * 2, 240, "target", i);
   });
-  text(S.log, 640, 292, 15.5, PAL.dim, "center", 600, "Verdana, sans-serif");
+  if (c.lastHit && c.enemies[c.lastHit.idx] && c.enemies[c.lastHit.idx].hp > 0) {
+    const tx = xs[c.lastHit.idx] || 745;
+    ctx.font = "800 34px Verdana, sans-serif"; ctx.textAlign = "center";
+    ctx.lineWidth = 6; ctx.strokeStyle = "rgba(20,10,35,.9)";
+    ctx.strokeText(`-${c.lastHit.dmg}`, tx + 74, 152);
+    ctx.fillStyle = "#ffd166"; ctx.fillText(`-${c.lastHit.dmg}`, tx + 74, 152);
+    ctx.fillStyle = PAL.ember;
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.arc(tx + Math.cos(a) * (34 + i * 3), 170 + Math.sin(a) * (26 + i * 2), 3.2, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  text(S.log, 640, 288, 15.5, PAL.dim, "center", 600, "Verdana, sans-serif");
   // Energy orb + pips.
   ctx.beginPath(); ctx.arc(78, 372, 40, 0, 7); ctx.fillStyle = PAL.gold; ctx.fill();
   ctx.strokeStyle = "#fff0c0"; ctx.lineWidth = 3; ctx.stroke();
@@ -335,7 +392,7 @@ function drawCombat() {
   // Hand of cards, snapping in with a stagger.
   const sig = c.hand.map((h) => h.id + (h.up ? "+" : "")).join(",");
   if (sig !== handSig) { handSig = sig; handBorn = S.time; }
-  const cw = 150, ch = 156, gap = 10;
+  const cw = 150, ch = 156, gap = 12;
   const totalW = c.hand.length * cw + (c.hand.length - 1) * gap;
   c.hand.forEach((inst, i) => {
     const x = 640 - totalW / 2 + i * (cw + gap);
@@ -343,10 +400,16 @@ function drawCombat() {
     const ease = 1 - Math.pow(1 - age, 3);
     const hov = S.hover && S.hover.action === "card" && S.hover.data === i;
     const card = cardView(inst);
-    drawCard(x, 312 + (1 - ease) * 60, cw, ch, inst, {
+    const mid = (c.hand.length - 1) / 2;
+    const arcLift = 3 * (1 - Math.abs(i - mid) / Math.max(1, mid));
+    ctx.save(); ctx.translate(x + cw / 2, 468);
+    ctx.rotate((i - mid) * 0.9 * Math.PI / 180);
+    ctx.translate(-(x + cw / 2), -468);
+    drawCard(x, 308 + (1 - ease) * 60 - arcLift, cw, ch, inst, {
       key: String(i + 1), lift: hov ? 22 : 0, glow: hov, dim: card.cost > c.energy,
     });
-    zone(x, 312, cw, ch, "card", i);
+    ctx.restore();
+    zone(x, 308, cw, ch, "card", i);
   });
   if (!c.hand.length) text("Hand empty — end the turn (E).", 640, 380, 19, PAL.dim);
 }

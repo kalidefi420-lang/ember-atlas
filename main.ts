@@ -21,6 +21,8 @@ const caps = {
   game_path_max_bytes: 1000,
 };
 
+// Evolved v2 presentation (430-variant evolution, Dec 12): richer enemy
+// detail, moonlit arches, card medallions, fanned hand, varied cover scene.
 // Fail loudly here rather than at the gate if the screenshots are wrong.
 const shotNames = readdirSync(join(root, "screenshots"))
   .filter((n) => !n.startsWith(".") && /\.(jpe?g|png)$/i.test(n)).sort();
@@ -33,4 +35,4 @@ for (const part of ["game", "screenshots"]) {
 }
 const dossier = buildDossier(out, caps);
 writeFileSync(join(out, "dossier.json"), dossier);
-console.log(`Ember Atlas: game/ + ${shotNames.length} screenshot(s) [${shotNames.join(", ")}] + dossier.json (${dossier.length} bytes) -> ${out}`);
+console.log(`Ember Atlas v2: game/ + ${shotNames.length} screenshot(s) [${shotNames.join(", ")}] + dossier.json (${dossier.length} bytes) -> ${out}`);

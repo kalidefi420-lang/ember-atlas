@@ -57,6 +57,7 @@ function damageEnemy(e, raw) {
   e.block -= blocked; dmg -= blocked;
   e.hp = Math.max(0, e.hp - dmg);
   e.flash = 1;
+  if (dmg > 0) S.combat.lastHit = { idx: S.combat.enemies.indexOf(e), dmg };
   emit("hitEnemy", { enemy: e, dmg, blocked });
   if (e.hp === 0) emit("enemyDown", { enemy: e });
   return dmg;

@@ -4,18 +4,22 @@
 import { S, newRun } from "./state.js";
 import { enterNode, startCombat } from "./combat.js";
 import { makeCard } from "./cards.js";
+import { spawnEnemy } from "./enemies.js";
 
 export function setupShot(name, seed) {
   newRun(seed);
   if (name === "cover") {
-    enterNode(S.run.map[0][1]); // floor-1 fight, two enemies
+    enterNode(S.run.map[0][1]); // floor-1 fight, then stage the evolved cover
     const c = S.combat;
-    c.enemies[0].burn = 2;
-    c.enemies[0].hp = Math.max(8, c.enemies[0].hp - 4);
+    c.enemies = ["fiend", "moth"].map((k) => spawnEnemy(k, 1, S.rng));
+    c.enemies[0].burn = 3; c.enemies[0].vuln = 2; c.enemies[0].hp -= 6;
+    c.enemies[1].block = 6; c.enemies[1].str = 1;
+    c.enemies[0].intent = { t: "atk", n: 12 };
+    c.enemies[1].intent = { t: "weak", n: 1 };
+    c.hand = ["spark", "guard", "stoke", "fan", "lantern"].map(makeCard);
     c.block = 5; c.energy = 2; // mid-turn: Guard played, planning the rest
-    c.enemies[0].intent = { t: "atk", n: 9 };
-    if (c.enemies[1]) c.enemies[1].intent = { t: "atk", n: 7 };
-    S.log = "Ash Wisp burns. Block 5 up — spend the last 2 Energy, then END TURN (E).";
+    c.lastHit = { idx: 0, dmg: 9 };
+    S.log = "Read the intents: spend 2 Energy wisely, then END TURN (E).";
   } else if (name === "map") {
     // Mid-run: floor 1 cleared, choosing the road on floor 2.
     const first = S.run.map[0][1];
