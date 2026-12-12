@@ -2,7 +2,7 @@
 // render.js rebuilds each frame; keys 1-5 play cards / pick rewards,
 // E ends the turn, D toggles the deck, M mutes, Esc closes overlays.
 import { S } from "./state.js";
-import { chooseReward, endTurn, leaveRoom, playCard, roomChoice, enterNode } from "./combat.js";
+import { chooseReward, endTurn, leaveRoom, playCard, roomChoice, enterNode, usePotion } from "./combat.js";
 import { toggleMute, wakeAudio } from "./audio.js";
 
 export function dispatch(action, data, startRun) {
@@ -16,6 +16,7 @@ export function dispatch(action, data, startRun) {
   else if (action === "room") roomChoice(data);
   else if (action === "leave") leaveRoom();
   else if (action === "deck") S.overlay = S.overlay === "deck" ? null : "deck";
+  else if (action === "potion") usePotion(data);
 }
 export function installInput(canvas, startRun) {
   const toLocal = (ev) => {
@@ -49,6 +50,8 @@ export function installInput(canvas, startRun) {
     } else if (key === "e" || key === " ") { if (S.screen === "combat") endTurn(); }
     else if (key === "d") { if (S.run) S.overlay = S.overlay === "deck" ? null : "deck"; }
     else if (key === "m") toggleMute();
+    else if (key === "q") usePotion(0);
+    else if (key === "w") usePotion(1);
     else if (key === "escape") S.overlay = null;
     else if (key === "enter" && (S.screen === "title" || S.screen === "win" || S.screen === "lose")) startRun();
   });

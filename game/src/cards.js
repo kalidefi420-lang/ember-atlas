@@ -1,4 +1,4 @@
-// Ember Atlas — the 18 cards. Each is data: cost, type, rules text and
+// Ember Atlas — the 22 cards. Each is data: cost, type, rules text and
 // effect fields combat.js applies. Synergies: Burn stacks, Vulnerable
 // amplifies hits, Weak blunts intents, draw + energy chain turns.
 export const CARDS = {
@@ -20,6 +20,20 @@ export const CARDS = {
   tonic:     { name: "Ink Tonic", cost: 1, type: "skill", icon: "⚱", heal: 6, exhaust: true, text: "Heal 6 HP. Exhaust.", up: { heal: 10, text: "Heal 10 HP. Exhaust." } },
   heavy:     { name: "Folio Slam", cost: 2, type: "attack", icon: "▩", dmg: 16, text: "Deal 16 damage.", up: { dmg: 21, text: "Deal 21 damage." } },
   flurry:    { name: "Paper Flurry", cost: 1, type: "attack", icon: "❋", dmg: 2, hits: 3, text: "Deal 2 damage 3 times.", up: { dmg: 3, text: "Deal 3 damage 3 times." } },
+  relay:     { name: "Ember Relay", cost: 0, type: "skill", icon: "➤", draw: 1, exhaust: true, text: "Draw 1. Exhaust. +Chain.", up: { draw: 2, text: "Draw 2. Exhaust. +Chain." } },
+  breath:    { name: "Glassblower's Breath", cost: 2, type: "attack", icon: "♜", dmgAll: 4, burnAll: 2, text: "Deal 4 to ALL. 2 Burn to ALL.", up: { dmgAll: 6, burnAll: 3, text: "Deal 6 to ALL. 3 Burn to ALL." } },
+  lantern2:  { name: "Second Lantern", cost: 1, type: "power", icon: "☀", power: "blockTurn", text: "Power: gain 4 Block each turn.", up: { power: "blockTurn", block: 4, text: "Power: gain 4 Block each turn. Gain 4 now." } },
+  phoenix:   { name: "Phoenix Page", cost: 2, type: "power", icon: "♨", power: "phoenix", text: "Power: heal 3 HP each turn. Burn never fades.", up: { power: "phoenix", heal: 6, text: "Power: heal 3 each turn. Heal 6 now." } },
+};
+// Rarity by card id: starters common, synergy pieces uncommon,
+// finishers and the two big powers rare.
+export const RARITY = {
+  strike: "common", guard: "common", kindling: "common", spark: "common",
+  stoke: "uncommon", fan: "common", lantern: "uncommon", atlas: "uncommon",
+  margin: "common", bind: "uncommon", expose: "uncommon", bulwark: "uncommon",
+  wildfire: "rare", second: "uncommon", furnace: "rare", tonic: "uncommon",
+  heavy: "rare", flurry: "uncommon", relay: "uncommon", breath: "rare",
+  lantern2: "uncommon", phoenix: "rare",
 };
 export const STARTER_DECK = [
   "strike", "strike", "strike", "strike", "strike",
@@ -30,6 +44,7 @@ export const REWARD_POOL = Object.keys(CARDS).filter((id) => id !== "strike" && 
 // A deck card instance is {id, up}; cardView merges base + upgrade fields.
 export function cardView(inst) {
   const base = CARDS[inst.id];
-  return inst.up ? { ...base, ...base.up, id: inst.id, up: true } : { ...base, id: inst.id, up: false };
+  const rarity = RARITY[inst.id] || "common";
+  return inst.up ? { ...base, ...base.up, id: inst.id, up: true, rarity } : { ...base, id: inst.id, up: false, rarity };
 }
 export const makeCard = (id) => ({ id, up: false });

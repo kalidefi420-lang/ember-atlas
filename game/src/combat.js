@@ -2,23 +2,26 @@
 // rewards and the non-combat rooms. Pure state transitions + events;
 // rendering and sound only listen.
 import { TUNING } from "./config.js";
-import { REWARD_POOL, cardView, makeCard } from "./cards.js";
+import { RARITY, REWARD_POOL, cardView, makeCard } from "./cards.js";
 import { ENCOUNTERS, nextIntent, spawnEnemy } from "./enemies.js";
-import { S, emit, grantRelic, hasRelic } from "./state.js";
+import { S, emit, grantPotion, grantRelic, hasRelic, logBattle } from "./state.js";
 
 const alive = () => S.combat.enemies.filter((e) => e.hp > 0);
 export function startCombat(kind) {
   const floor = S.run.floor;
   let kinds;
   if (kind === "boss") kinds = ["boss"];
-  else if (kind === "elite") kinds = ["golem", S.rng.pick(["wisp", "bat", "moth"])];
-  else kinds = S.rng.pick(ENCOUNTERS[Math.min(floor, 3)]);
+  else if (kind === "elite") kinds = floor >= 3
+    ? [S.rng.pick(["golem", "knight"]), S.rng.pick(["fiend", "bat"]), S.rng.pick(["moth", "wisp"])]
+    : ["golem", S.rng.pick(["wisp", "bat", "moth"])];
+  else kinds = S.rng.pick(ENCOUNTERS[Math.min(floor, 7)]);
   S.combat = {
     kind, enemies: kinds.map((k) => spawnEnemy(k, floor, S.rng)),
     drawPile: S.rng.shuffle(S.run.deck.slice()), hand: [], discard: [], exhaust: [],
     energy: 0, maxEnergy: TUNING.energyPerTurn, block: hasRelic("bookmark") ? 6 : 0,
-    turn: 0, weak: 0, powers: [], target: 0, over: false,
+    turn: 0, weak: 0, powers: [], target: 0, over: false, chain: 0, bossPhase: 1,
   };
+  S.battleLog = [];
   S.combat.enemies.forEach(nextIntent);
   S.screen = "combat";
   beginTurn();
@@ -39,7 +42,9 @@ function drawCards(n) {
 function beginTurn() {
   const c = S.combat;
   c.turn += 1;
-  c.block = c.turn === 1 ? c.block : 0;
+  c.chain = 0; // Ember Chain rebuilds every turn: play 3+ cards to ignite it
+  if (c.powers.includes("phoenix")) S.run.hp = Math.min(S.run.maxHp, S.run.hp + 3);
+  c.block = (c.turn === 1 ? c.block : 0) + (c.powers.includes("blockTurn") ? 4 : 0);
   c.maxEnergy = TUNING.energyPerTurn + (c.turn === 1 && hasRelic("compass") ? 1 : 0);
   c.energy = c.maxEnergy;
   const extra = c.powers.filter((p) => p === "drawTurn").length;
@@ -49,8 +54,14 @@ function beginTurn() {
   emit("turn", { turn: c.turn });
 }
 function applyBurn(e, n) { e.burn += n + (hasRelic("lens") ? 1 : 0); }
+// Ember Chain: the 3rd card played in a turn ignites it, and every
+// attack after that hits harder. Chain Quill relic raises the bonus.
+export function chainBonus() {
+  const c = S.combat;
+  return c && c.chain >= 3 ? (hasRelic("quill") ? 3 : 2) : 0;
+}
 function damageEnemy(e, raw) {
-  let dmg = raw;
+  let dmg = raw + chainBonus();
   if (S.combat.weak > 0) dmg = Math.floor(dmg * 0.75);
   if (e.vuln > 0) dmg = Math.floor(dmg * 1.5);
   const blocked = Math.min(e.block, dmg);
@@ -59,7 +70,15 @@ function damageEnemy(e, raw) {
   e.flash = 1;
   if (dmg > 0) S.combat.lastHit = { idx: S.combat.enemies.indexOf(e), dmg };
   emit("hitEnemy", { enemy: e, dmg, blocked });
-  if (e.hp === 0) emit("enemyDown", { enemy: e });
+  // Boss phase II: the Index tears its own binding at half health.
+  if (e.shape === "boss" && S.combat.bossPhase === 1 && e.hp > 0 && e.hp <= e.maxHp / 2) {
+    S.combat.bossPhase = 2;
+    e.str += 3;
+    S.log = "PHASE II — The Unbound Index tears its binding! Its intents hit harder.";
+    logBattle("Boss phase II: +3 STR");
+    emit("bossPhase", { enemy: e });
+  }
+  if (e.hp === 0) { emit("enemyDown", { enemy: e }); logBattle(`${e.name} down`); }
   return dmg;
 }
 export function playCard(handIdx) {
@@ -70,6 +89,7 @@ export function playCard(handIdx) {
   const card = cardView(inst);
   if (card.cost > c.energy) { S.log = `Not enough Energy for ${card.name}.`; emit("denied"); return false; }
   c.energy -= card.cost;
+  c.chain += 1;
   c.hand.splice(handIdx, 1);
   const target = alive().includes(c.enemies[c.target]) ? c.enemies[c.target] : alive()[0];
   if (card.block) { c.block += card.block; emit("block", { n: card.block }); }
@@ -87,7 +107,10 @@ export function playCard(handIdx) {
   if (card.draw) drawCards(card.draw);
   (card.exhaust ? c.exhaust : c.discard).push(inst);
   emit("playCard", { name: card.name });
-  S.log = `Played ${card.name}.`;
+  S.log = c.chain >= 3
+    ? `Chain x${c.chain} ignited — attacks deal +${chainBonus()}. Played ${card.name}.`
+    : `Played ${card.name}. Chain x${c.chain} — ${3 - c.chain} more to ignite.`;
+  logBattle(`Turn ${c.turn}: ${card.name}${card.up ? "+" : ""} (chain x${c.chain})`);
   checkCombatEnd();
   return true;
 }
@@ -100,7 +123,8 @@ export function endTurn() {
     if (e.burn > 0) {
       e.hp = Math.max(0, e.hp - e.burn);
       emit("burnTick", { enemy: e, dmg: e.burn });
-      e.burn = Math.max(0, e.burn - 1);
+      logBattle(`${e.name} burns for ${e.burn}`);
+      if (!c.powers.includes("phoenix")) e.burn = Math.max(0, e.burn - 1);
       if (e.hp === 0) { emit("enemyDown", { enemy: e }); continue; }
     }
     const it = e.intent;
@@ -142,7 +166,14 @@ function checkCombatEnd() {
   const gold = S.rng.int(lo, hi);
   S.run.gold += gold;
   const relic = c.kind === "elite" ? grantRelic() : null;
-  S.reward = { gold, relic, choices: S.rng.sample(REWARD_POOL, 3).map(makeCard) };
+  if (c.kind === "elite" || hasRelic("satchel")) grantPotion();
+  // Elite spoils always include one rare; normal fights draft from
+  // the whole pool so rarity is a real escalation, not a label.
+  const rares = REWARD_POOL.filter((id) => RARITY[id] === "rare");
+  const choices = c.kind === "elite"
+    ? [makeCard(S.rng.pick(rares)), ...S.rng.sample(REWARD_POOL.filter((id) => RARITY[id] !== "rare"), 2).map(makeCard)]
+    : S.rng.sample(REWARD_POOL, 3).map(makeCard);
+  S.reward = { gold, relic, choices: S.rng.shuffle(choices) };
   S.screen = "reward";
   emit("reward", { gold });
   return true;
@@ -174,7 +205,7 @@ export function enterNode(node) {
   } else if (node.kind === "treasure") {
     const gold = S.rng.int(...TUNING.treasureGold);
     S.run.gold += gold;
-    S.room = { kind: "treasure", gold, relic: grantRelic(), done: false };
+    S.room = { kind: "treasure", gold, relic: grantRelic(), potion: grantPotion(), done: false };
     S.screen = "treasure"; S.log = "A brass-bound cache glints between the shelves.";
     emit("treasure", { gold });
   } else {
@@ -207,3 +238,24 @@ export function roomChoice(idx) {
   S.screen = "map";
 }
 export function leaveRoom() { S.room = null; S.screen = "map"; }
+// Total telegraphed attack damage next enemy phase, after Weak —
+// the number the player plans Block against, shown as a warning.
+export function incomingDamage() {
+  if (!S.combat) return 0;
+  return alive().reduce((sum, e) => sum + (e.intent?.t === "atk"
+    ? (e.weak > 0 ? Math.floor(e.intent.n * 0.75) : e.intent.n) : 0), 0);
+}
+// Drink a potion (click its bottle or Q/W). Free action, combat only.
+export function usePotion(slot) {
+  const c = S.combat;
+  if (!c || c.over || S.screen !== "combat") return false;
+  const id = S.run.potions[slot];
+  if (!id) return false;
+  S.run.potions[slot] = null;
+  if (id === "tonic") { S.run.hp = Math.min(S.run.maxHp, S.run.hp + 14); emit("heal", { n: 14 }); }
+  else if (id === "aegis") { c.block += 14; emit("block", { n: 14 }); }
+  else { c.energy += 2; drawCards(1); emit("playCard", { name: "Spark Flask" }); }
+  S.log = `Drank a potion. ${S.run.potions.filter(Boolean).length} left on the belt.`;
+  logBattle(`Turn ${c.turn}: potion (${id})`);
+  return true;
+}

@@ -21,8 +21,9 @@ const caps = {
   game_path_max_bytes: 1000,
 };
 
-// Evolved v2 presentation (430-variant evolution, Dec 12): richer enemy
-// detail, moonlit arches, card medallions, fanned hand, varied cover scene.
+// V3 top-10 attack (Dec 13, after round 1 ranked 5600/8608): 9-floor
+// run, Ember Chain, potions, card rarity, battle log, boss phase II,
+// named relics, painted card art and mid-run screenshot staging.
 // Fail loudly here rather than at the gate if the screenshots are wrong.
 const shotNames = readdirSync(join(root, "screenshots"))
   .filter((n) => !n.startsWith(".") && /\.(jpe?g|png)$/i.test(n)).sort();
@@ -35,4 +36,4 @@ for (const part of ["game", "screenshots"]) {
 }
 const dossier = buildDossier(out, caps);
 writeFileSync(join(out, "dossier.json"), dossier);
-console.log(`Ember Atlas v2: game/ + ${shotNames.length} screenshot(s) [${shotNames.join(", ")}] + dossier.json (${dossier.length} bytes) -> ${out}`);
+console.log(`Ember Atlas v3: game/ + ${shotNames.length} screenshot(s) [${shotNames.join(", ")}] + dossier.json (${dossier.length} bytes) -> ${out}`);
